@@ -27,6 +27,8 @@ package com.currencyconverter.service
 
 import com.currencyconverter.exception.CurrencyNotFoundException
 import com.currencyconverter.exception.ExchangeRateApiException
+import com.currencyconverter.model.BatchConversionRequest
+import com.currencyconverter.model.BatchConversionResult
 import com.currencyconverter.model.ConversionRequest
 import com.currencyconverter.model.ConversionResult
 import com.currencyconverter.model.ExchangeRateResponse
@@ -123,6 +125,45 @@ class ExchangeRateService(
             amount = request.amount,
             rate = rate,
             convertedAmount = convertedAmount,
+            lastUpdated = response.timeLastUpdate
+        )
+    }
+
+    /*
+     * Batch convert one currency to multiple targets at once.
+     *
+     * WHY a batch endpoint?
+     * If a user wants USD → EUR, GBP, INR, JPY, making 4 separate API calls
+     * would be slow. Batch conversion fetches rates once and converts to all
+     * targets in a single response.
+     *
+     * Kotlin's .map {} is like a loop that transforms each element:
+     * [EUR, GBP, INR] → [SingleConversion(EUR), SingleConversion(GBP), SingleConversion(INR)]
+     */
+    fun batchConvert(request: BatchConversionRequest): BatchConversionResult {
+        val from = request.from.uppercase()
+        /* Fetch rates once for the source currency — cached after the first call */
+        val response = getRates(from)
+
+        /* .map {} → transform each target currency code into a SingleConversion result.
+         * This is Kotlin's functional style — no for-loop needed. */
+        val conversions = request.to.map { targetCurrency ->
+            val to = targetCurrency.uppercase()
+            val rate = response.rates[to]
+                ?: throw CurrencyNotFoundException(to)
+            val convertedAmount = round(request.amount * rate * 10000) / 10000
+
+            BatchConversionResult.SingleConversion(
+                to = to,
+                rate = rate,
+                convertedAmount = convertedAmount
+            )
+        }
+
+        return BatchConversionResult(
+            from = from,
+            amount = request.amount,
+            conversions = conversions,
             lastUpdated = response.timeLastUpdate
         )
     }

@@ -29,6 +29,8 @@
  */
 package com.currencyconverter.controller
 
+import com.currencyconverter.model.BatchConversionRequest
+import com.currencyconverter.model.BatchConversionResult
 import com.currencyconverter.model.ConversionRequest
 import com.currencyconverter.model.ConversionResult
 import com.currencyconverter.model.ExchangeRateResponse
@@ -89,6 +91,28 @@ class CurrencyController(
          * which makes the Swagger/OpenAPI docs clearer for API consumers. */
         val request = ConversionRequest(from = from, to = to, amount = amount)
         val result = exchangeRateService.convert(request)
+        return ResponseEntity.ok(result)
+    }
+
+    /*
+     * GET /api/convert/batch?from=USD&to=EUR,GBP,INR,JPY&amount=100
+     * Convert one currency to multiple targets in a single request.
+     *
+     * @RequestParam to: List<String> → Spring splits comma-separated values automatically.
+     * "EUR,GBP,INR" becomes listOf("EUR", "GBP", "INR").
+     *
+     * WHY a batch endpoint?
+     * Travel apps show "100 USD = ? in EUR, GBP, JPY, INR" side by side.
+     * One batch call is faster than 4 separate /api/convert calls.
+     */
+    @GetMapping("/convert/batch")
+    fun batchConvert(
+        @RequestParam from: String,
+        @RequestParam to: List<String>,
+        @RequestParam(defaultValue = "1.0") amount: Double
+    ): ResponseEntity<BatchConversionResult> {
+        val request = BatchConversionRequest(from = from, to = to, amount = amount)
+        val result = exchangeRateService.batchConvert(request)
         return ResponseEntity.ok(result)
     }
 
