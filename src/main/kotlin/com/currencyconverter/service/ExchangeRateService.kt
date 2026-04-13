@@ -25,6 +25,8 @@
  */
 package com.currencyconverter.service
 
+import com.currencyconverter.exception.CurrencyNotFoundException
+import com.currencyconverter.exception.ExchangeRateApiException
 import com.currencyconverter.model.ConversionRequest
 import com.currencyconverter.model.ConversionResult
 import com.currencyconverter.model.ExchangeRateResponse
@@ -77,7 +79,7 @@ class ExchangeRateService(
         /* Elvis operator (?:) → if response is null, throw an exception.
          * WHY? getForObject can return null if the response body is empty.
          * We want to fail explicitly rather than propagate a null. */
-        return response ?: throw RuntimeException("Failed to fetch rates for $baseCurrency")
+        return response ?: throw ExchangeRateApiException("Empty response for $baseCurrency")
     }
 
     /*
@@ -108,7 +110,7 @@ class ExchangeRateService(
         /* Look up the target currency's rate from the response.
          * rates["EUR"] when base is USD → 0.856 (meaning 1 USD = 0.856 EUR) */
         val rate = response.rates[to]
-            ?: throw IllegalArgumentException("Unknown currency code: $to")
+            ?: throw CurrencyNotFoundException(to)
 
         /* Calculate the converted amount and round to 4 decimal places.
          * round(x * 10000) / 10000 → keeps 4 decimal places.
